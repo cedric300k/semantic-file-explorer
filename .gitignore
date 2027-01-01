@@ -11,3 +11,9 @@ wheels/
 
 # Personal files
 test_desktop/
+
+# Local databases
+*.db
+
+# ChromaDB data
+chroma_data/

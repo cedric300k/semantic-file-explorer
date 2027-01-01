@@ -1,17 +1,29 @@
 import os
-from datetime import datetime
 from pathlib import Path
 from typing import TypedDict
+
 from config import FILE_TYPES
 
+
+MEDIA_TYPE_ALIASES = {
+    "text": "document",
+    "spreadsheet": "document",
+    "presentation": "document",
+    "document": "document",
+    "image": "image",
+    "audio": "audio",
+}
+
+
 class FileMetadata(TypedDict):
-    file_type: str
-    file_size: int
-    creation_date: str
-    modification_date: str
+    file_name: str
+    media_type: str
+    file_mtime: float
+    extracted_text: str | None
+
 
 def scan_files(directory_path: str) -> dict[str, FileMetadata]:
-    """Recursively scan a directory and return metadata for every file."""
+    """Recursively scan a directory and return database-ready metadata."""
     files_metadata: dict[str, FileMetadata] = {}
 
     for root, _, files in os.walk(directory_path):
@@ -19,16 +31,13 @@ def scan_files(directory_path: str) -> dict[str, FileMetadata]:
             full_path = os.path.join(root, file_name)
             file_extension = Path(full_path).suffix.lower()
             stat = os.stat(full_path)
+            file_type = FILE_TYPES.get(file_extension, "unknown")
 
-            creation_timestamp = getattr(stat, "st_birthtime", stat.st_ctime)
-            creation_date = datetime.fromtimestamp(creation_timestamp).strftime("%Y-%m-%d %H:%M:%S")
-            modification_date = datetime.fromtimestamp(stat.st_mtime).strftime("%Y-%m-%d %H:%M:%S")
-
-            files_metadata[full_path] = {
-                "file_type": FILE_TYPES.get(file_extension, "unknown"),
-                "file_size": stat.st_size,
-                "creation_date": creation_date,
-                "modification_date": modification_date,
+            files_metadata[str(Path(full_path).resolve())] = {
+                "file_name": file_name,
+                "media_type": MEDIA_TYPE_ALIASES.get(file_type, "unknown"),
+                "file_mtime": stat.st_mtime,
+                "extracted_text": None,
             }
 
     return files_metadata
