@@ -1,0 +1,16 @@
+FILE_TYPES = {
+    ".txt":"text",
+    ".md":"text",
+    ".html":"text",
+    ".csv":"spreadsheet",
+    ".xlsx":"spreadsheet",
+    ".docx":"document",
+    ".pdf":"document",
+    ".pptx":"presentation",
+    ".jpg":"image",
+    ".jpeg":"image",
+    ".png":"image",
+    ".wav":"audio",
+    ".mp3":"audio",
+    ".mp4":"video",
+}
