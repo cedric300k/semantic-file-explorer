@@ -1,9 +1,52 @@
+from html.parser import HTMLParser
 from pathlib import Path
+
 import pymupdf
 import pytesseract
 from docx import Document
 from faster_whisper import WhisperModel
 from PIL import Image
+
+
+class HTMLTextParser(HTMLParser):
+    """Collect visible HTML text and separate block elements with line breaks."""
+
+    block_elements = {
+        "address", "article", "aside", "blockquote", "div", "footer", "h1",
+        "h2", "h3", "h4", "h5", "h6", "header", "li", "main", "nav",
+        "p", "section", "table", "td", "th", "tr", "title", "ul",
+    }
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.text_parts: list[str] = []
+
+    def handle_data(self, data: str) -> None:
+        text = " ".join(data.split())
+        if text:
+            self.text_parts.append(text)
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag in self.block_elements and self.text_parts:
+            self.text_parts.append("\n")
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag in self.block_elements:
+            self.text_parts.append("\n")
+
+
+def extract_html_text(path: Path) -> str:
+    """Remove HTML tags and return readable text from block elements."""
+    parser = HTMLTextParser()
+    parser.feed(path.read_text(encoding="utf-8"))
+
+    lines = []
+    for part in "".join(parser.text_parts).splitlines():
+        line = " ".join(part.split())
+        if line:
+            lines.append(line)
+
+    return "\n".join(lines)
 
 
 def get_whisper_model() -> WhisperModel:
@@ -34,8 +77,11 @@ def extract_text(file_path: str) -> str | None:
 
     try:
         # 1. Plain text files
-        if extension in {".txt", ".md", ".html", ".csv"}:
+        if extension in {".txt", ".md", ".csv"}:
             return path.read_text(encoding="utf-8", errors="replace")
+
+        if extension == ".html":
+            return extract_html_text(path)
 
         # 2. PDF files
         if extension == ".pdf":

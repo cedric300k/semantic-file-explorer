@@ -7,6 +7,7 @@ from src.database import (
     sync_files,
 )
 from src.scanner import scan_files
+from src.vector_store import rebuild_vector_index, search_semantic
 
 
 engine = create_database()
@@ -16,10 +17,19 @@ def scan_directory(directory_path: str) -> tuple[str, list[list[str]]]:
     files_metadata = scan_files(directory_path)
     sync_files(engine, files_metadata)
     extract_pending_text(engine)
-    return f"Indexed {len(files_metadata)} files.", search_files(engine, "")
+
+    chunk_count = rebuild_vector_index(engine)
+
+    return (
+        f"Indexed {len(files_metadata)} files and {chunk_count} text chunks.",
+        search_files(engine, ""),
+    )
 
 
-def search_content(query: str) -> list[list[str]]:
+def search_content(query: str, search_mode: str) -> list[list[str]]:
+    if search_mode == "Semantic":
+        return search_semantic(query)
+
     return search_files(engine, query)
 
 
@@ -30,7 +40,12 @@ with gr.Blocks(title="Semantic File Explorer") as app:
     scan_button = gr.Button("Scan directory")
     scan_status = gr.Textbox(label="Status", interactive=False)
 
-    query = gr.Textbox(label="Keyword", placeholder="Search extracted file content")
+    query = gr.Textbox(label="Search query", placeholder="Search extracted file content")
+    search_mode = gr.Radio(
+        choices=["Keyword", "Semantic"],
+        value="Keyword",
+        label="Search mode",
+    )
     search_button = gr.Button("Search")
 
     results = gr.Dataframe(
@@ -40,8 +55,16 @@ with gr.Blocks(title="Semantic File Explorer") as app:
     )
 
     scan_button.click(scan_directory, inputs=directory, outputs=[scan_status, results])
-    search_button.click(search_content, inputs=query, outputs=results)
-    query.submit(search_content, inputs=query, outputs=results)
+    search_button.click(
+        search_content,
+        inputs=[query, search_mode],
+        outputs=results,
+    )
+    query.submit(
+        search_content,
+        inputs=[query, search_mode],
+        outputs=results,
+    )
 
 
 if __name__ == "__main__":
